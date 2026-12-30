@@ -1,6 +1,6 @@
 from strands import tool
 
-# The client starts the business plan agent. The names of the buttons must match its interface.
+# The user opens the plan mode in the client. The names of the buttons must match its interface.
 INSTRUCTIONS = {
     "en": "Click the “Tools” widget in the bottom-left corner of the text input field "
     "and select “Create a Business Plan”.",
@@ -11,10 +11,10 @@ INSTRUCTIONS = {
 
 
 @tool(
-    name="open_plan_mode",
-    description="Tells the user how to open the business plan mode. Use it for everything about business plans "
+    name="explain_plan_mode",
+    description="Tells the user how to open the plan mode. Use it for everything about business plans "
     "and for information about the user's own business or idea. "
-    "language_code is the language of the question: kk, ru or en.",
+    "language is the language of the message: kk, ru or en.",
 )
-def show_plan_mode(language_code: str) -> str:
-    return INSTRUCTIONS.get(language_code, INSTRUCTIONS["ru"])
+def explain_plan_mode(language: str) -> str:
+    return INSTRUCTIONS.get(language, INSTRUCTIONS["ru"])

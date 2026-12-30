@@ -5,7 +5,7 @@ import pytest
 
 from bizplan.agents.runtime.prompts import Prompt
 from bizplan.agents.runtime.services import Services
-from bizplan.chats.client import ChatClient
+from bizplan.conversations.client import ConversationClient
 
 
 class FakeAgent:
@@ -28,12 +28,19 @@ def fake_agent():
 
 @pytest.fixture
 def services():
-    def create(api, system: str = "system", user: str = "{{chat_history}}|{{query}}", title: str | None = None):
-        titles = MagicMock()
-        titles.create.return_value = title
+    def create(api, system: str = "system", user: str = "{{history}}|{{message}}", title: str | None = None):
+        title_writer = MagicMock()
+        title_writer.write.return_value = title
         prompts = MagicMock()
         prompts.get.return_value = Prompt(system, user)
-        return Services(api=api, chats=ChatClient(api, 8), titles=titles, prompts=prompts, model=MagicMock())
+        return Services(
+            api=api,
+            conversations=ConversationClient(api, 8),
+            title_writer=title_writer,
+            prompts=prompts,
+            model=MagicMock(),
+            utility_model=MagicMock(),
+        )
 
     return create
 
@@ -42,7 +49,7 @@ def services():
 def collect():
     """Read all events of a stream."""
 
-    def collect(stream) -> list[dict]:
+    def collect(stream) -> list:
         async def read():
             return [event async for event in stream]
 

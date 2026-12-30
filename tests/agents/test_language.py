@@ -1,25 +1,34 @@
 import pytest
+from pydantic import ValidationError
 
-from bizplan.agents.planner.language import default_language, detect_language
-
-ROUTE = "/messages/language"
-
-
-@pytest.mark.parametrize(
-    ("response", "expected"),
-    [({"language_code": "kk"}, "kk"), ({"language_code": "uk"}, "ru"), ({}, "ru"), (TimeoutError(), "ru")],
-)
-def test_language_fallback(fake_api, response, expected):
-    assert detect_language(fake_api({ROUTE: response}), "Сәлем", "ru") == expected
+from bizplan.agents.planner import language as language_module
+from bizplan.agents.planner.language import DetectedLanguage, default_language, detect_language
 
 
-def test_long_message_fits_in_a_url():
-    class Api:
-        def call(self, method, path, params):
-            assert len(params["query"]) == 1000
-            return {"language_code": "kk"}
+@pytest.mark.parametrize(("detected", "expected"), [("kk", "kk"), ("en", "en"), ("other", "ru")])
+def test_detected_language(monkeypatch, detected, expected):
+    prompts = []
 
-    assert detect_language(Api(), "ә" * 5000, "ru") == "kk"
+    def generate(model, system_prompt, prompt, output_type):
+        prompts.append(prompt)
+        return output_type(language=detected)
+
+    monkeypatch.setattr(language_module, "generate", generate)
+    assert detect_language("model", "ә" * 5000, "ru") == expected
+    assert prompts[0].count("ә") == 1000
+
+
+def test_failure_gives_the_default_language(monkeypatch):
+    def generate(*args):
+        raise RuntimeError("internal")
+
+    monkeypatch.setattr(language_module, "generate", generate)
+    assert detect_language("model", "Сәлем", "ru") == "ru"
+
+
+def test_model_cannot_return_an_unknown_language():
+    with pytest.raises(ValidationError):
+        DetectedLanguage(language="uk")
 
 
 def test_default_language_must_be_supported(monkeypatch):
