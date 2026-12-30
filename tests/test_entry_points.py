@@ -6,7 +6,7 @@ import inspect
 import pytest
 
 
-@pytest.mark.parametrize("name", ["orchestrator", "business_plan"])
+@pytest.mark.parametrize("name", ["advisor", "planner"])
 def test_entry_point_is_a_stream(name):
     handler = importlib.import_module(name).app.handlers["main"]
     assert inspect.isasyncgenfunction(handler)

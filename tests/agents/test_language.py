@@ -1,6 +1,6 @@
 import pytest
 
-from business_plan_assistant.agents.language import default_language, detect_language
+from bizplan.agents.planner.language import default_language, detect_language
 
 ROUTE = "/messages/language"
 

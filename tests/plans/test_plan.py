@@ -1,9 +1,9 @@
 import pytest
 
-from business_plan_assistant.chats.client import ChatClient
-from business_plan_assistant.plans.client import PlanClient
-from business_plan_assistant.plans.document_store import DocumentStore
-from business_plan_assistant.plans.plan import Plan
+from bizplan.chats.client import ChatClient
+from bizplan.plans.client import PlanClient
+from bizplan.plans.document_store import DocumentStore
+from bizplan.plans.plan import Plan
 
 BLOCKS = "/docs/d1/blocks"
 

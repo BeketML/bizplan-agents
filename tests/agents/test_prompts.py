@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock
 
-from business_plan_assistant.agents.prompts import Prompt, PromptStore, render
+from bizplan.agents.runtime.prompts import Prompt, PromptStore, render
 
 
 def test_prompt_comes_from_the_first_variant():

@@ -1,7 +1,7 @@
 import pytest
 
-from business_plan_assistant.plans import api
-from business_plan_assistant.plans.template import load_template
+from bizplan.plans import api
+from bizplan.plans.template import load_template
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 import pytest
 
-from business_plan_assistant.chats import api
+from bizplan.chats import api
 
 
 @pytest.fixture

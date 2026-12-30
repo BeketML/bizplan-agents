@@ -1,4 +1,4 @@
-from business_plan_assistant.plans.client import PlanClient
+from bizplan.plans.client import PlanClient
 
 
 def test_open_uses_the_newest_document_or_creates_one(fake_api):

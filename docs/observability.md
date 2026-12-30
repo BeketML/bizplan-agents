@@ -5,7 +5,7 @@ Strands Agents creates OpenTelemetry traces and metrics. The command `openteleme
 The Dockerfile that `agentcore configure` creates uses this command. If you write your own Dockerfile, copy `src/` to the working directory and use the same command:
 
 ```dockerfile
-CMD ["opentelemetry-instrument", "python", "-m", "orchestrator"]
+CMD ["opentelemetry-instrument", "python", "-m", "advisor"]
 ```
 
 ## Turn on CloudWatch Transaction Search
