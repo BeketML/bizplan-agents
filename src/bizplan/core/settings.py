@@ -13,25 +13,25 @@ def require_env(name: str) -> str:
 
 @dataclass(frozen=True)
 class AgentSettings:
-    """Settings that both agents use."""
+    """Settings that both deployed agents use."""
 
-    api_base_url: str
+    api_url: str
     aws_region: str
     model_id: str
-    title_model_id: str
-    budget_tokens: int
-    max_tokens: int
-    chat_history_limit: int
+    utility_model_id: str
+    thinking_tokens: int
+    max_output_tokens: int
+    history_limit: int
 
     @classmethod
     def from_env(cls) -> "AgentSettings":
         model_id = os.environ.get("MODEL_ID", "eu.anthropic.claude-sonnet-4-20250514-v1:0")
         return cls(
-            api_base_url=require_env("API_BASE_URL"),
+            api_url=require_env("API_URL"),
             aws_region=os.environ.get("AWS_REGION", "eu-central-1"),
             model_id=model_id,
-            title_model_id=os.environ.get("TITLE_MODEL_ID", model_id),
-            budget_tokens=int(os.environ.get("BUDGET_TOKENS", "2048")),
-            max_tokens=int(os.environ.get("MAX_TOKENS", "4096")),
-            chat_history_limit=int(os.environ.get("CHAT_HISTORY_LIMIT", "8")),
+            utility_model_id=os.environ.get("UTILITY_MODEL_ID", model_id),
+            thinking_tokens=int(os.environ.get("THINKING_TOKENS", "2048")),
+            max_output_tokens=int(os.environ.get("MAX_OUTPUT_TOKENS", "4096")),
+            history_limit=int(os.environ.get("HISTORY_LIMIT", "8")),
         )
