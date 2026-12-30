@@ -1,46 +1,47 @@
-"""Business plans as the agent sees them, through the API."""
+"""Plans as the planner sees them, through the API."""
 
 from urllib.parse import quote
 
 from bizplan.core.api_client import ApiClient
-from bizplan.plans.models import Block
+from bizplan.plans.models import Section
 
 
 class PlanClient:
     def __init__(self, api: ApiClient):
         self._api = api
 
-    def open(self, chat_id: str) -> str:
-        """Return the ID of the newest document of the chat, or create a document."""
-        documents = self._api.call("GET", f"/chats/{chat_id}/docs").get("docs") or []
-        document = documents[0] if documents else self._api.call("POST", f"/chats/{chat_id}/docs", json={})
-        return document["doc_id"]
+    def open(self, conversation_id: str) -> str:
+        """Return the ID of the newest plan of the conversation, or create a plan."""
+        path = f"/v1/conversations/{conversation_id}/plans"
+        plans = self._api.call("GET", path)["plans"]
+        plan = plans[0] if plans else self._api.call("POST", path, json={})
+        return plan["plan_id"]
 
-    def save_version(self, doc_id: str, version: str) -> None:
-        self._api.call("PUT", f"/docs/{doc_id}", json={"last_version": version})
+    def save_latest_revision(self, plan_id: str, revision: int) -> None:
+        self._api.call("PATCH", f"/v1/plans/{plan_id}", json={"latest_revision": revision})
 
-    def next_questions(self, doc_id: str) -> list[str]:
-        return self._api.call("GET", f"/docs/{doc_id}/questions").get("questions") or []
+    def sections(self, plan_id: str) -> list[Section]:
+        """Return the sections in the order of the plan."""
+        sections = self._api.call("GET", f"/v1/plans/{plan_id}/sections")["sections"]
+        return [Section.from_json(section) for section in sections]
 
-    def blocks(self, doc_id: str) -> list[Block]:
-        records = self._api.call("GET", f"/docs/{doc_id}/blocks").get("blocks") or []
-        return [Block.from_record(record) for record in records]
+    def section(self, plan_id: str, section_id: str) -> Section:
+        return Section.from_json(self._api.call("GET", _section_path(plan_id, section_id)))
 
-    def block(self, doc_id: str, block_id: str) -> Block:
-        return Block.from_record(self._api.call("GET", _block_path(doc_id, block_id))["block"])
+    def save_answer(self, plan_id: str, section_id: str, question_id: str, answer: str) -> None:
+        path = f"{_section_path(plan_id, section_id)}/answers/{_segment(question_id)}"
+        self._api.call("PUT", path, json={"answer": answer})
 
-    def save_answer(self, doc_id: str, block_id: str, question_id: str, answer: str) -> None:
-        body = {"question_id": question_id, "answer": answer}
-        self._api.call("PUT", f"{_block_path(doc_id, block_id)}/content", json=body)
-
-    def clear_summary(self, doc_id: str, block_id: str) -> None:
-        self._api.call("PUT", _block_path(doc_id, block_id), json={"summary": ""})
-
-    def summarize(self, doc_id: str, block_id: str) -> None:
-        """Ask for a new summary. This route is not in this repository, see docs/api.md."""
-        self._api.call("POST", f"{_block_path(doc_id, block_id)}/summarize", timeout=30)
+    def save_summary(self, section: Section, summary: str) -> None:
+        """Save a summary of these answers. The API refuses it if an answer changed after the section was read."""
+        body = {"summary": summary, "answers_version": section.answers_version}
+        self._api.call("PUT", f"{_section_path(section.plan_id, section.section_id)}/summary", json=body)
 
 
-def _block_path(doc_id: str, block_id: str) -> str:
-    # The model gives the block ID, so it must not change the path.
-    return f"/docs/{doc_id}/blocks/{quote(str(block_id), safe='')}"
+def _section_path(plan_id: str, section_id: str) -> str:
+    return f"/v1/plans/{plan_id}/sections/{_segment(section_id)}"
+
+
+def _segment(model_value: str) -> str:
+    # The model gives the ID, so it must not change the path.
+    return quote(str(model_value), safe="")

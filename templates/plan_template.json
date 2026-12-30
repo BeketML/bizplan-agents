@@ -1,0 +1,256 @@
+{
+  "sections": [
+    {
+      "section_id": "project_summary",
+      "number": "1",
+      "title": "Project summary",
+      "questions": [
+        {
+          "question_id": "project_name",
+          "text": "What is the name of the project?"
+        },
+        {
+          "question_id": "owner",
+          "text": "Who is the owner of the project?"
+        },
+        {
+          "question_id": "problems",
+          "text": "Which problems does the project solve?"
+        },
+        {
+          "question_id": "industry",
+          "text": "In which industry will you work?"
+        },
+        {
+          "question_id": "goal",
+          "text": "What is the goal of the project?"
+        },
+        {
+          "question_id": "start_date",
+          "text": "When will the project start (month and year)?"
+        },
+        {
+          "question_id": "success_metrics",
+          "text": "How will you measure success (revenue, market share, ROI, customers)?"
+        }
+      ]
+    },
+    {
+      "section_id": "project_description",
+      "number": "2",
+      "title": "Project description",
+      "questions": [
+        {
+          "question_id": "concept",
+          "text": "What is the concept of the project?"
+        },
+        {
+          "question_id": "target_audience",
+          "text": "Who is the target audience of the product or service?"
+        },
+        {
+          "question_id": "unique_selling_point",
+          "text": "What is the unique selling point?"
+        }
+      ]
+    },
+    {
+      "section_id": "market_analysis",
+      "number": "3",
+      "title": "Market analysis",
+      "questions": [
+        {
+          "question_id": "market_trend",
+          "text": "What is the current trend of the market (new, growing, mature, declining)?"
+        },
+        {
+          "question_id": "customers",
+          "text": "Who are the customers (age, needs, location)?"
+        },
+        {
+          "question_id": "competitors",
+          "text": "Who are the main competitors, and what are their strengths, weaknesses and strategies?"
+        }
+      ]
+    },
+    {
+      "section_id": "marketing_strategy",
+      "number": "4",
+      "title": "Marketing strategy (4P)",
+      "questions": [
+        {
+          "question_id": "product",
+          "text": "What is the product strategy for the first year?"
+        },
+        {
+          "question_id": "price",
+          "text": "What is the price strategy for the first year?"
+        },
+        {
+          "question_id": "sales_channels",
+          "text": "Which sales channels will you use?"
+        },
+        {
+          "question_id": "promotion",
+          "text": "How will you promote the product?"
+        }
+      ]
+    },
+    {
+      "section_id": "production_program",
+      "number": "5.1",
+      "title": "Production program",
+      "questions": [
+        {
+          "question_id": "products",
+          "text": "What will you produce?"
+        },
+        {
+          "question_id": "volumes",
+          "text": "What are the units and the production volumes for each quarter and for the year?"
+        }
+      ]
+    },
+    {
+      "section_id": "equipment_and_infrastructure",
+      "number": "5.2",
+      "title": "Equipment and infrastructure",
+      "questions": [
+        {
+          "question_id": "premises",
+          "text": "Where will the production, storage and office space be?"
+        },
+        {
+          "question_id": "equipment",
+          "text": "Which equipment do you need? Give the name, model, manufacturer, delivery date and approximate cost."
+        },
+        {
+          "question_id": "purchase_terms",
+          "text": "On which terms will you get the equipment?"
+        }
+      ]
+    },
+    {
+      "section_id": "staff_quality_and_costs",
+      "number": "5.3",
+      "title": "Staff, quality and costs",
+      "questions": [
+        {
+          "question_id": "staff",
+          "text": "Which staff do you need, and with which qualifications?"
+        },
+        {
+          "question_id": "quality_control",
+          "text": "How will you control the quality of the product?"
+        },
+        {
+          "question_id": "production_costs",
+          "text": "What are the production costs for one year? Give materials, wages and other costs for each product category."
+        }
+      ]
+    },
+    {
+      "section_id": "implementation_plan",
+      "number": "6",
+      "title": "Implementation plan",
+      "questions": [
+        {
+          "question_id": "key_actions",
+          "text": "What are the key actions in the first year? Give the month, the responsible person and the expected result."
+        }
+      ]
+    },
+    {
+      "section_id": "operational_plan",
+      "number": "7",
+      "title": "Operational plan",
+      "questions": [
+        {
+          "question_id": "headcount",
+          "text": "How many employees do you need?"
+        },
+        {
+          "question_id": "departments",
+          "text": "Which departments will the company have?"
+        },
+        {
+          "question_id": "partners",
+          "text": "Who are the planned partners and suppliers?"
+        }
+      ]
+    },
+    {
+      "section_id": "financial_plan",
+      "number": "8",
+      "title": "Financial plan",
+      "questions": [
+        {
+          "question_id": "income",
+          "text": "What income do you plan for the first year?"
+        },
+        {
+          "question_id": "expenses",
+          "text": "What expenses do you plan for the first year?"
+        },
+        {
+          "question_id": "profit",
+          "text": "What profit do you plan for the first year?"
+        },
+        {
+          "question_id": "investments",
+          "text": "What investments do you plan to receive in the first year?"
+        },
+        {
+          "question_id": "break_even_point",
+          "text": "What is the break-even point in the first year?"
+        }
+      ]
+    },
+    {
+      "section_id": "risks",
+      "number": "9",
+      "title": "Risks and mitigation",
+      "questions": [
+        {
+          "question_id": "financial_risks",
+          "text": "What are the financial risks, and how will you reduce them?"
+        },
+        {
+          "question_id": "market_risks",
+          "text": "What are the market risks, and how will you reduce them?"
+        },
+        {
+          "question_id": "operational_risks",
+          "text": "What are the operational risks, and how will you reduce them?"
+        },
+        {
+          "question_id": "technological_risks",
+          "text": "What are the technological risks, and how will you reduce them?"
+        },
+        {
+          "question_id": "staff_risks",
+          "text": "What are the staff and management risks, and how will you reduce them?"
+        }
+      ]
+    },
+    {
+      "section_id": "kpi_and_control",
+      "number": "10",
+      "title": "KPI and control",
+      "questions": [
+        {
+          "question_id": "marketing_control",
+          "text": "How will you control marketing and sales? Give indicators, targets and frequency."
+        },
+        {
+          "question_id": "financial_control",
+          "text": "How will you control finances? Give indicators, targets and frequency."
+        },
+        {
+          "question_id": "staff_control",
+          "text": "How will you control staff performance? Give indicators, targets and frequency."
+        }
+      ]
+    }
+  ]
+}

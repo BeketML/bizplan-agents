@@ -1,132 +1,161 @@
-"""Business plans and their blocks in DynamoDB."""
+"""Plans and their sections in DynamoDB."""
 
 import uuid
 from collections.abc import Iterable
+from dataclasses import asdict
 from typing import Any
 
 from boto3.dynamodb.conditions import Key
 
-from bizplan.core.dynamodb import query_items, set_fields, timestamp, update_existing
-from bizplan.plans.models import Block, BlockStatus, PlanDocument
+from bizplan.core.dynamodb import query_items, set_fields, timestamp, update_item
+from bizplan.core.records import read_record
+from bizplan.plans.models import Plan, Question, Section
 from bizplan.plans.rules import in_plan_order
-from bizplan.plans.template import TemplateBlock
 
 
-class BlockRepository:
-    """A block ID, such as 5.1, is the same in each document. Thus, each method also needs the document ID."""
+class SectionRepository:
+    """A section ID, such as market_analysis, is the same in each plan. Thus, each method also needs the plan ID."""
 
     def __init__(self, table):
         self._table = table
 
-    def create_all(self, doc_id: str, template: Iterable[TemplateBlock]) -> list[Block]:
+    def create_all(self, plan_id: str, template: Iterable[dict[str, Any]]) -> list[Section]:
         now = timestamp()
-        records = [
+        items = [
             {
-                "doc_id": doc_id,
-                "block_id": block.id,
-                "block_title": block.title,
-                "content": block.content,
-                "status": BlockStatus.QUEUE.value,
-                "summary": "",
-                "created_date": now,
-                "last_modified_date": now,
+                "plan_id": plan_id,
+                "section_id": section["section_id"],
+                "number": section["number"],
+                "title": section["title"],
+                "questions": {
+                    question["question_id"]: {"number": number, "text": question["text"], "answer": None}
+                    for number, question in enumerate(section["questions"], 1)
+                },
+                "summary": None,
+                "answers_version": 0,
+                "created_at": now,
+                "updated_at": now,
             }
-            for block in template
+            for section in template
         ]
         with self._table.batch_writer() as batch:
-            for record in records:
-                batch.put_item(Item=record)
-        return [Block.from_record(record) for record in records]
+            for item in items:
+                batch.put_item(Item=item)
+        return [_read_section(item) for item in items]
 
-    def of_document(self, doc_id: str) -> list[Block]:
-        """Return the blocks in the order of the plan."""
-        # The agent reads the blocks immediately after it saves an answer, so an old copy is not enough.
-        items = query_items(self._table, KeyConditionExpression=Key("doc_id").eq(doc_id), ConsistentRead=True)
-        return in_plan_order(map(Block.from_record, items))
+    def of_plan(self, plan_id: str) -> list[Section]:
+        """Return the sections in the order of the plan."""
+        # The planner reads the sections immediately after it saves an answer, so an old copy is not enough.
+        items = query_items(self._table, KeyConditionExpression=Key("plan_id").eq(plan_id), ConsistentRead=True)
+        return in_plan_order(map(_read_section, items))
 
-    def find(self, doc_id: str, block_id: str) -> Block | None:
-        record = self._table.get_item(Key=_key(doc_id, block_id)).get("Item")
-        return Block.from_record(record) if record else None
+    def find(self, plan_id: str, section_id: str) -> Section | None:
+        item = self._table.get_item(Key=_key(plan_id, section_id), ConsistentRead=True).get("Item")
+        return _read_section(item) if item else None
 
-    def update(self, doc_id: str, block_id: str, content: Any = None, status: Any = None, summary: Any = None) -> bool:
-        """Set the fields that are not None. Return False if the block does not exist."""
-        if status is not None and status not in list(BlockStatus):
-            raise ValueError(f"status must be one of {', '.join(BlockStatus)}")
-        fields = {"content": content, "status": status, "summary": summary}
-        return set_fields(self._table, _key(doc_id, block_id), fields)
+    def save_answers(self, plan_id: str, section_id: str, answers: dict[str, str | None]) -> Section | None:
+        """Save answers by question ID. This removes the summary, because it is out of date.
 
-    def save_answer(self, doc_id: str, block_id: str, question_id: str, answer: Any) -> bool:
-        """Save one answer. The block goes back to QUEUE, because its summary is out of date.
-
-        Return False if the question does not exist.
+        Return None if the section or a question does not exist.
         """
-        return update_existing(
+        questions = {f"#question{number}": question_id for number, question_id in enumerate(answers)}
+        values = {f":answer{number}": answer for number, answer in enumerate(answers.values())}
+        changes = [f"#questions.{name}.#answer = {value}" for name, value in zip(questions, values, strict=True)]
+        item = update_item(
             self._table,
-            Key=_key(doc_id, block_id),
-            UpdateExpression="SET #content.#question.#answer = :answer, #summary = :summary, "
-            "#status = :status, #modified = :modified",
-            ConditionExpression="attribute_exists(#content.#question)",
+            Key=_key(plan_id, section_id),
+            UpdateExpression=f"SET {', '.join(changes)}, #summary = :no_summary, "
+            "#answers_version = #answers_version + :one, #updated_at = :updated_at",
+            ConditionExpression=" AND ".join(f"attribute_exists(#questions.{name})" for name in questions),
             ExpressionAttributeNames={
-                "#content": "content",
-                "#question": question_id,
+                **questions,
+                "#questions": "questions",
                 "#answer": "answer",
                 "#summary": "summary",
-                "#status": "status",
-                "#modified": "last_modified_date",
+                "#answers_version": "answers_version",
+                "#updated_at": "updated_at",
+            },
+            ExpressionAttributeValues={**values, ":no_summary": None, ":one": 1, ":updated_at": timestamp()},
+        )
+        return _read_section(item) if item else None
+
+    def save_summary(self, plan_id: str, section_id: str, summary: str, answers_version: int) -> Section | None:
+        """Return None if the answers changed after the given version, because the summary does not describe them."""
+        item = update_item(
+            self._table,
+            Key=_key(plan_id, section_id),
+            UpdateExpression="SET #summary = :summary, #updated_at = :updated_at",
+            ConditionExpression="#answers_version = :answers_version",
+            ExpressionAttributeNames={
+                "#summary": "summary",
+                "#updated_at": "updated_at",
+                "#answers_version": "answers_version",
             },
             ExpressionAttributeValues={
-                ":answer": answer,
-                ":summary": "",
-                ":status": BlockStatus.QUEUE.value,
-                ":modified": timestamp(),
+                ":summary": summary,
+                ":updated_at": timestamp(),
+                ":answers_version": answers_version,
             },
         )
+        return _read_section(item) if item else None
 
 
-class DocumentRepository:
+class PlanRepository:
     def __init__(self, table):
         self._table = table
 
-    def add(self, doc_id: str, chat_id: str, doc_name: Any, description: Any, s3_uri: Any) -> PlanDocument:
+    def add(self, plan_id: str, conversation_id: str, title: str, description: str) -> Plan:
         now = timestamp()
-        record = {
-            "doc_id": doc_id,
-            "chat_id": chat_id,
-            "doc_name": doc_name,
-            "description": description,
-            "s3_uri": s3_uri,
-            "created_date": now,
-            "last_modified_date": now,
-            "last_version": 0,
-            "deleted": False,
-            "progress": 0,
-        }
-        self._table.put_item(Item=record)
-        return PlanDocument.from_record(record)
+        plan = Plan(
+            plan_id=plan_id,
+            conversation_id=conversation_id,
+            title=title,
+            description=description,
+            latest_revision=None,
+            deleted=False,
+            created_at=now,
+            updated_at=now,
+        )
+        self._table.put_item(Item=asdict(plan))
+        return plan
 
-    def of_chat(self, chat_id: str, include_deleted: bool = False) -> list[PlanDocument]:
-        """Return the documents of a chat, newest first."""
+    def find(self, plan_id: str) -> Plan | None:
+        return _read_plan(self._table.get_item(Key={"plan_id": plan_id}).get("Item"))
+
+    def of_conversation(self, conversation_id: str, include_deleted: bool = False) -> list[Plan]:
+        """Return the plans of a conversation, newest first."""
         items = query_items(
             self._table,
-            IndexName="last_modified_date-index",
-            KeyConditionExpression=Key("chat_id").eq(chat_id),
+            IndexName="by_conversation",
+            KeyConditionExpression=Key("conversation_id").eq(conversation_id),
             ScanIndexForward=False,
         )
-        documents = map(PlanDocument.from_record, items)
-        return [document for document in documents if include_deleted or not document.deleted]
+        return [read_record(Plan, item) for item in items if include_deleted or not item["deleted"]]
 
-    def update(self, doc_id: str, fields: dict[str, Any]) -> bool:
-        """Set the fields that are not None. Return False if the document does not exist."""
-        items = query_items(self._table, IndexName="doc_id-index", KeyConditionExpression=Key("doc_id").eq(doc_id))
-        record = next(items, None)
-        if not record:
-            return False
-        return set_fields(self._table, {"chat_id": record["chat_id"], "doc_id": doc_id}, fields)
+    def update(self, plan_id: str, fields: dict[str, Any]) -> Plan | None:
+        """Return None if the plan does not exist."""
+        return _read_plan(set_fields(self._table, {"plan_id": plan_id}, fields))
 
 
-def new_document_id() -> str:
+def new_plan_id() -> str:
     return uuid.uuid4().hex
 
 
-def _key(doc_id: str, block_id: str) -> dict[str, str]:
-    return {"doc_id": doc_id, "block_id": block_id}
+def _key(plan_id: str, section_id: str) -> dict[str, str]:
+    return {"plan_id": plan_id, "section_id": section_id}
+
+
+def _read_section(item: dict[str, Any]) -> Section:
+    """The table keeps the questions as a map, so that one request can change one answer."""
+    questions = [
+        Question(question_id, int(question["number"]), question["text"], question["answer"])
+        for question_id, question in item["questions"].items()
+    ]
+    questions.sort(key=lambda question: question.number)
+    return read_record(
+        Section, {**item, "questions": tuple(questions), "answers_version": int(item["answers_version"])}
+    )
+
+
+def _read_plan(item: dict[str, Any] | None) -> Plan | None:
+    return read_record(Plan, item) if item else None
