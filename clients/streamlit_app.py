@@ -67,8 +67,8 @@ def show_answer(events: Iterable[dict]) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Business Plan Assistant", layout="wide")
-    st.title("Business Plan Assistant")
+    st.set_page_config(page_title="Bizplan Agents", layout="wide")
+    st.title("Bizplan Agents")
     session_id = st.session_state.setdefault("session_id", str(uuid.uuid4()))
 
     with st.sidebar:

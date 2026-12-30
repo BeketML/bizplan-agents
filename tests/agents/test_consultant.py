@@ -1,10 +1,10 @@
 from unittest.mock import MagicMock
 
-from business_plan_assistant.agents import consultant
-from business_plan_assistant.agents.consultant import Consultant
-from business_plan_assistant.agents.navigation import open_business_plan_mode
-from business_plan_assistant.agents.prompts import Prompt
-from business_plan_assistant.knowledge.search import KnowledgeBase
+from bizplan.agents.advisor import consultant
+from bizplan.agents.advisor.consultant import Consultant
+from bizplan.agents.advisor.navigation import show_plan_mode
+from bizplan.agents.runtime.prompts import Prompt
+from bizplan.knowledge.search import KnowledgeBase
 
 
 def create_consultant(search_client=None) -> Consultant:
@@ -45,6 +45,6 @@ def test_search_returns_text_for_each_case():
 
 
 def test_navigation_uses_the_language_of_the_question():
-    assert "Create a Business Plan" in open_business_plan_mode("en")
-    assert "Бизнес-жоспар" in open_business_plan_mode("kk")
-    assert open_business_plan_mode("de") == open_business_plan_mode("ru")
+    assert "Create a Business Plan" in show_plan_mode("en")
+    assert "Бизнес-жоспар" in show_plan_mode("kk")
+    assert show_plan_mode("de") == show_plan_mode("ru")

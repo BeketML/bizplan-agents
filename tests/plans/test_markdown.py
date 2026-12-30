@@ -1,7 +1,7 @@
 import pytest
 
-from business_plan_assistant.plans.markdown import DISCLAIMERS, render_plan
-from business_plan_assistant.plans.models import Block
+from bizplan.plans.markdown import DISCLAIMERS, render_plan
+from bizplan.plans.models import Block
 
 
 @pytest.mark.parametrize("language", ["kk", "ru", "en"])

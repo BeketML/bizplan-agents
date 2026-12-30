@@ -1,8 +1,8 @@
-# Business Plan Assistant
+# Bizplan Agents
 
 **A multi-agent assistant that answers questions from company documents and helps a user to write a business plan step by step.** It answers in Kazakh, Russian and English.
 
-[![CI](https://github.com/BeketML/business-plan-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/BeketML/business-plan-assistant/actions/workflows/ci.yml)
+[![CI](https://github.com/BeketML/bizplan-agents/actions/workflows/ci.yml/badge.svg)](https://github.com/BeketML/bizplan-agents/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![Amazon Bedrock AgentCore](https://img.shields.io/badge/Amazon%20Bedrock-AgentCore-FF9900)
 ![Strands Agents](https://img.shields.io/badge/Strands-Agents-232F3E)
@@ -75,7 +75,7 @@ After each answer, the plan writer updates the plan:
 
 ```mermaid
 flowchart TD
-    Answer["The answer is complete"] --> Asked{"Did the agent call<br/>generate_document?"}
+    Answer["The answer is complete"] --> Asked{"Did the agent call<br/>export_plan?"}
     Asked -- yes --> Event["Send document_generated"]
     Asked -- no --> Progress["Calculate and save the progress"]
     Progress --> Full{"Are all blocks filled?"}
@@ -93,13 +93,16 @@ The code is in groups by subject. Each group has its models, its storage, its La
 
 ```text
 src/
-  orchestrator.py, business_plan.py   entry points for AgentCore
-  business_plan_assistant/
-    agents/      orchestrator, consultant, plan writer, their tools, prompts and the event stream
+  advisor.py, planner.py   entry points for AgentCore
+  bizplan/
+    agents/
+      advisor/   orchestrator, consultant, link to the plan mode
+      planner/   plan writer, its tools, language detection
+      runtime/   model, prompts, event stream
     plans/       blocks and questions, rules, Markdown, versions in S3, documents Lambda
     chats/       chats, messages, search, titles, chats Lambda
     knowledge/   search in the knowledge base, retrieval Lambda
-    platform/    settings, DynamoDB helpers, HTTP API and HTTP client
+    core/        settings, DynamoDB helpers, HTTP API and HTTP client
 prompts/         texts for Bedrock Prompt Management
 templates/       the questions of the business plan
 clients/         Streamlit client for development
@@ -107,7 +110,7 @@ docs/            API, tables, traces
 tests/           the same folders as in the source
 ```
 
-The rules of the plan ([`plans/rules.py`](src/business_plan_assistant/plans/rules.py)) and the text of the document ([`plans/markdown.py`](src/business_plan_assistant/plans/markdown.py)) are functions without AWS calls. The entry points are directly in `src/` because AgentCore starts a file as a module of the folder that contains it.
+The rules of the plan ([`plans/rules.py`](src/bizplan/plans/rules.py)) and the text of the document ([`plans/markdown.py`](src/bizplan/plans/markdown.py)) are functions without AWS calls. The entry points are directly in `src/` because AgentCore starts a file as a module of the folder that contains it.
 
 ## Request and response
 
@@ -155,26 +158,26 @@ There is no infrastructure code. You create the AWS resources yourself: a Bedroc
 
 ```bash
 pip install -r requirements-lambda.txt -t build/lambda
-cp -r src/business_plan_assistant build/lambda/
+cp -r src/bizplan build/lambda/
 (cd build/lambda && zip -qr ../lambda.zip . -x '*__pycache__*')
 aws s3 cp templates/business_plan_template.json s3://your-templates-bucket/
 ```
 
 | Lambda | Handler |
 |---|---|
-| chats | `business_plan_assistant.chats.api.lambda_handler` |
-| documents | `business_plan_assistant.plans.api.lambda_handler` |
-| retrieval | `business_plan_assistant.knowledge.api.lambda_handler` |
+| chats | `bizplan.chats.api.lambda_handler` |
+| documents | `bizplan.plans.api.lambda_handler` |
+| retrieval | `bizplan.knowledge.api.lambda_handler` |
 
 **Agents.** Run the commands in `src/`, so that the image contains the entry points, the package and `requirements.txt`:
 
 ```bash
 pip install bedrock-agentcore-starter-toolkit==0.3.15
 cd src
-agentcore configure --entrypoint orchestrator.py --name orchestrator --deployment-type container
-agentcore configure --entrypoint business_plan.py --name business_plan --deployment-type container
-agentcore deploy --agent orchestrator --env API_BASE_URL=https://... --env ORCHESTRATOR_PROMPT_ID=...
-agentcore deploy --agent business_plan --env API_BASE_URL=https://... --env BUSINESS_PLAN_PROMPT_ID=...
+agentcore configure --entrypoint advisor.py --name advisor --deployment-type container
+agentcore configure --entrypoint planner.py --name planner --deployment-type container
+agentcore deploy --agent advisor --env API_BASE_URL=https://... --env ORCHESTRATOR_PROMPT_ID=...
+agentcore deploy --agent planner --env API_BASE_URL=https://... --env BUSINESS_PLAN_PROMPT_ID=...
 ```
 
 Add an `--env` option for each required variable. The first command creates `.bedrock_agentcore.yaml` with your account ID, and Git ignores this file. The role of the agents needs access to the model, the prompts, the knowledge base and the documents bucket. For traces, see [`docs/observability.md`](docs/observability.md).
@@ -193,7 +196,7 @@ To run one agent locally, you need AWS credentials and the resources above:
 cd src
 cp .env.example .env                       # set the values
 set -a; source .env; set +a
-python orchestrator.py                     # http://localhost:8080/invocations
+python advisor.py                          # http://localhost:8080/invocations
 
 # in another terminal, from the root of the repository
 pip install -r clients/requirements.txt

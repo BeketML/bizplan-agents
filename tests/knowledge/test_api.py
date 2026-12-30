@@ -4,9 +4,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from business_plan_assistant.knowledge import api
-from business_plan_assistant.knowledge.condense import QueryCondenser
-from business_plan_assistant.knowledge.search import KnowledgeBase
+from bizplan.knowledge import api
+from bizplan.knowledge.condense import QueryCondenser
+from bizplan.knowledge.search import KnowledgeBase
 
 
 @pytest.fixture

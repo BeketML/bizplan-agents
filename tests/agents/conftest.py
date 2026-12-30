@@ -3,9 +3,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from business_plan_assistant.agents.prompts import Prompt
-from business_plan_assistant.agents.services import Services
-from business_plan_assistant.chats.client import ChatClient
+from bizplan.agents.runtime.prompts import Prompt
+from bizplan.agents.runtime.services import Services
+from bizplan.chats.client import ChatClient
 
 
 class FakeAgent:

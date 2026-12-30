@@ -2,9 +2,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from business_plan_assistant.agents import orchestrator
-from business_plan_assistant.agents.consultant import Consultant
-from business_plan_assistant.agents.orchestrator import Orchestrator
+from bizplan.agents.advisor import orchestrator
+from bizplan.agents.advisor.consultant import Consultant
+from bizplan.agents.advisor.orchestrator import Orchestrator
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def test_agent_gets_both_tools_and_the_history(monkeypatch, collect, services, f
     assert agent.prompt == "[AI]\nBread\n\n[USER]\nHi\n|Hi"
     _, system_prompt, tools = create_agent.call_args.args
     assert system_prompt == "system"
-    assert [tool.tool_name for tool in tools] == ["consultant_manager", "business_plan_manager"]
+    assert [tool.tool_name for tool in tools] == ["ask_company_expert", "open_plan_mode"]
 
 
 def test_question_without_a_chat_does_not_call_the_api(

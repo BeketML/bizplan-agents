@@ -1,6 +1,6 @@
 import pytest
 
-from business_plan_assistant.chats.models import Chat, Message, transcript
+from bizplan.chats.models import Chat, Message, transcript
 
 
 @pytest.mark.parametrize(

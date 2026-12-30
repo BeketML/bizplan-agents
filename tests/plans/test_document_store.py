@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 import pytest
 from botocore.exceptions import ClientError
 
-from business_plan_assistant.plans.document_store import DocumentStore
+from bizplan.plans.document_store import DocumentStore
 
 
 def test_each_document_is_a_new_version(s3):

@@ -1,7 +1,7 @@
 from strands.tools.executors import SequentialToolExecutor
 
-from business_plan_assistant.agents.model import create_agent, create_model
-from business_plan_assistant.platform.settings import AgentSettings
+from bizplan.agents.runtime.model import create_agent, create_model
+from bizplan.core.settings import AgentSettings
 
 
 def test_tools_run_one_after_another():

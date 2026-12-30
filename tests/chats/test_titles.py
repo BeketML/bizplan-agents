@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 
-from business_plan_assistant.chats import titles
-from business_plan_assistant.chats.client import ChatClient
-from business_plan_assistant.chats.titles import ChatTitle, TitleWriter
+from bizplan.chats import titles
+from bizplan.chats.client import ChatClient
+from bizplan.chats.titles import ChatTitle, TitleWriter
 
 
 def create_title(api) -> str | None:

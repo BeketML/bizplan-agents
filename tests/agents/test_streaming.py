@@ -1,6 +1,6 @@
 import pytest
 
-from business_plan_assistant.agents.streaming import ERROR_MESSAGE, Request, respond, stream_agent
+from bizplan.agents.runtime.streaming import ERROR_MESSAGE, Request, respond, stream_agent
 
 
 def test_parse_request():

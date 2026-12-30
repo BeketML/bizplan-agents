@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
-from business_plan_assistant.plans.models import Block
-from business_plan_assistant.plans.rules import in_plan_order, next_questions, progress_percent
+from bizplan.plans.models import Block
+from bizplan.plans.rules import in_plan_order, next_questions, progress_percent
 
 
 def test_blocks_are_in_the_order_of_the_plan(block_record):
