@@ -1,26 +1,22 @@
-"""The rules of a business plan. These functions do not read or write data."""
+"""The rules of a plan. These functions do not read or write data."""
 
 from collections.abc import Iterable
 
-from bizplan.plans.models import Block
+from bizplan.plans.models import Section, SectionStatus
 
 
-def in_plan_order(blocks: Iterable[Block]) -> list[Block]:
-    return sorted(blocks, key=lambda block: block.number)
+def in_plan_order(sections: Iterable[Section]) -> list[Section]:
+    return sorted(sections, key=lambda section: [int(part) for part in section.number.split(".")])
 
 
-def progress_percent(blocks: Iterable[Block]) -> int | None:
-    """Return the part of the questions that have an answer. Return None if there are no questions."""
-    questions = [question for block in blocks for question in block.questions]
+def progress_percent(sections: Iterable[Section]) -> int:
+    """Return the part of the questions that have an answer."""
+    questions = [question for section in sections for question in section.questions]
     if not questions:
-        return None
-    return 100 * sum(question.is_answered for question in questions) // len(questions)
+        return 0
+    return 100 * sum(bool(question.answer) for question in questions) // len(questions)
 
 
-def next_questions(blocks: Iterable[Block]) -> list[str]:
-    """Return the title and the open questions of the first block that is not complete."""
-    for block in in_plan_order(blocks):
-        questions = [f"{question.id}: {question.text}" for question in block.questions if not question.is_answered]
-        if questions:
-            return [f"block_id {block.id}: {block.title}", *questions]
-    return []
+def next_section(sections: Iterable[Section]) -> Section | None:
+    """Return the first open section. The sections must be in the order of the plan."""
+    return next((section for section in sections if section.status == SectionStatus.OPEN), None)

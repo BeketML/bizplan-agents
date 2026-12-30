@@ -1,7 +1,7 @@
 """Helpers for DynamoDB tables."""
 
-import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from itertools import islice
 from typing import Any
 
@@ -16,47 +16,48 @@ def open_table(env_name: str):
     return boto3.resource("dynamodb").Table(require_env(env_name))
 
 
-def timestamp() -> int:
-    return int(time.time())
+def timestamp() -> str:
+    """Return the current time in ISO 8601. The texts always have the same length, so they sort by time."""
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def query_items(table, limit: int | None = None, **query) -> Iterator[dict]:
-    """Yield the items of all result pages, but not more than the limit. It reads a page only when it is necessary."""
-    if limit:
-        query["Limit"] = limit
-    return islice(_all_pages(table, query), limit)
-
-
-def _all_pages(table, query: dict) -> Iterator[dict]:
-    # The paginator of botocore cannot be used with a limit: it writes the last key as JSON, and Decimal keys fail.
+def query_items(table, **query) -> Iterator[dict]:
+    """Yield the items of all result pages. It reads a page only when it is necessary."""
+    # The paginator of botocore writes the last key as JSON, and Decimal keys fail.
     while True:
         page = table.query(**query)
         yield from page["Items"]
         if not page.get("LastEvaluatedKey"):
             return
-        query = {**query, "ExclusiveStartKey": page["LastEvaluatedKey"]}
+        query["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
 
-def update_existing(table, **update) -> bool:
-    """Run update_item. Return False if its condition fails, so the target does not exist."""
+def take_page[T](items: Iterator[T], limit: int, cursor_of: Callable[[T], str]) -> tuple[list[T], str | None]:
+    """Return the first items, and the cursor of the last one if there are more."""
+    page = list(islice(items, limit + 1))
+    if len(page) <= limit:
+        return page, None
+    return page[:limit], cursor_of(page[limit - 1])
+
+
+def update_item(table, **update) -> dict | None:
+    """Update an item and return it. Return None if the condition fails."""
     try:
-        table.update_item(**update)
+        return table.update_item(**update, ReturnValues="ALL_NEW")["Attributes"]
     except ClientError as error:
         if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
-            return False
+            return None
         raise
-    return True
 
 
-def set_fields(table, key: dict[str, str], fields: dict[str, Any]) -> bool:
-    """Set the fields that are not None, and the modification date. Return False if the item does not exist."""
-    values = {name: value for name, value in fields.items() if value is not None}
-    values["last_modified_date"] = timestamp()
-    return update_existing(
+def set_fields(table, key: dict[str, str], fields: dict[str, Any]) -> dict | None:
+    """Set the fields and `updated_at`, and return the item. Return None if the item does not exist."""
+    values = {**fields, "updated_at": timestamp()}
+    return update_item(
         table,
         Key=key,
         UpdateExpression="SET " + ", ".join(f"#{name} = :{name}" for name in values),
-        ConditionExpression="attribute_exists(#pk)",
-        ExpressionAttributeNames={"#pk": next(iter(key)), **{f"#{name}": name for name in values}},
+        ConditionExpression="attribute_exists(#key)",
+        ExpressionAttributeNames={"#key": next(iter(key)), **{f"#{name}": name for name in values}},
         ExpressionAttributeValues={f":{name}": value for name, value in values.items()},
     )

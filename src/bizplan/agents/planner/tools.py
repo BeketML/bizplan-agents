@@ -1,70 +1,81 @@
-"""The tools that the plan writer uses to fill the plan of one chat."""
+"""The tools that the planner uses to fill the plan of one conversation."""
 
 import logging
 
 from strands import tool
 
+from bizplan.agents.planner.session import PlanSession
 from bizplan.plans.client import PlanClient
-from bizplan.plans.plan import Plan
+from bizplan.plans.rules import next_section
 
 logger = logging.getLogger(__name__)
 
 
 class PlanTools:
-    def __init__(self, plan: Plan, plans: PlanClient):
-        self._plan = plan
+    def __init__(self, session: PlanSession, plans: PlanClient):
+        self._session = session
         self._plans = plans
 
     def all(self) -> list:
-        return [self.read_section, self.save_answer, self.list_open_questions, self.export_plan]
+        return [self.read_section, self.save_answer, self.list_next_questions, self.create_revision]
 
     @tool(
         name="read_section",
-        description="Shows the questions and the answers of one block of the plan",
+        description="Shows the questions and the answers of one section of the plan",
     )
-    def read_section(self, block_id: str) -> str:
+    def read_section(self, section_id: str) -> str:
         try:
-            block = self._plans.block(self._plan.doc_id, block_id)
+            section = self._plans.section(self._session.plan_id, section_id)
         except Exception:
-            logger.exception("Cannot read block %s of document %s", block_id, self._plan.doc_id)
-            return f"Failed to fetch block content for block_id {block_id}."
-        if not block.questions:
-            return "Block content is empty."
-        return "\n".join(f"{item.id}: {dict(question=item.text, answer=item.answer)}" for item in block.questions)
+            logger.exception("Cannot read section %s of plan %s", section_id, self._session.plan_id)
+            return f"Error: cannot read section {section_id}."
+        return "\n".join(
+            f"{question.question_id}: {question.text}\nAnswer: {question.answer or 'none'}"
+            for question in section.questions
+        )
 
     @tool(
         name="save_answer",
-        description="Saves the answer to one question of a block",
+        description="Saves the answer to one question of a section",
     )
-    def save_answer(self, block_id: str, question_id: str, answer: str) -> str:
+    def save_answer(self, section_id: str, question_id: str, answer: str) -> str:
         try:
-            self._plans.save_answer(self._plan.doc_id, block_id, question_id, answer)
+            self._plans.save_answer(self._session.plan_id, section_id, question_id, answer)
         except Exception:
-            logger.exception("Cannot update block %s of document %s", block_id, self._plan.doc_id)
-            return f"Failed to update block content for block_id {block_id}."
-        return f"Block content updated successfully for block_id {block_id}."
+            logger.exception(
+                "Cannot save answer %s of section %s of plan %s", question_id, section_id, self._session.plan_id
+            )
+            return f"Error: the answer to {question_id} of section {section_id} is not saved."
+        return f"The answer to {question_id} of section {section_id} is saved."
 
     @tool(
-        name="list_open_questions",
-        description="Lists the open questions of the current or the next block. Call it at the end of each turn",
+        name="list_next_questions",
+        description="Lists the questions without an answer in the first open section. Call it at the end of each turn",
     )
-    def list_open_questions(self) -> str:
+    def list_next_questions(self) -> str:
         try:
-            questions = self._plans.next_questions(self._plan.doc_id)
+            section = next_section(self._session.sections())
         except Exception:
-            logger.exception("Cannot read the next questions of document %s", self._plan.doc_id)
-            return "Failed to fetch unanswered questions."
-        return "\n".join(questions) if questions else "All questions are answered."
+            logger.exception("Cannot read the next questions of plan %s", self._session.plan_id)
+            return "Error: cannot read the next questions."
+        if not section:
+            return "All questions have answers."
+        return "\n".join(
+            [
+                f"Section {section.section_id}: {section.number}. {section.title}",
+                *(f"{question.question_id}: {question.text}" for question in section.questions if not question.answer),
+            ]
+        )
 
     @tool(
-        name="export_plan",
-        description="Writes the plan as a document. Call it only when the user asks to see the result",
+        name="create_revision",
+        description="Writes the plan as a new revision. Call it only when the user asks to see the result",
     )
-    def export_plan(self) -> str:
+    def create_revision(self) -> str:
         try:
-            self._plan.summarize(self._plan.refresh().complete)
-            self._plan.save_document()
+            self._session.summarize(self._session.sections())
+            self._session.create_revision()
         except Exception:
-            logger.exception("Cannot generate document %s", self._plan.doc_id)
-            return "Failed to generate document"
-        return "Document generated and saved"
+            logger.exception("Cannot create a revision of plan %s", self._session.plan_id)
+            return "Error: the revision is not created."
+        return f"Revision {self._session.revision} is created."

@@ -1,87 +1,159 @@
-# Chat and document API
+# API
 
-The agents read and write their data through one HTTP API, at `API_BASE_URL`. The clients of the product use the same API to create chats and save messages.
+The agents and the clients read and write their data through one HTTP API. Its address is in `API_URL`. The words are explained in the [glossary](glossary.md).
 
-Two Lambdas answer these routes: **chats** (`chats/api.py`) and **documents** (`plans/api.py`).
+Three Lambdas answer the routes: **conversations** (`conversations/api.py`), **plans** (`plans/api.py`) and **passages** (`passages/api.py`).
 
-## Routes in this repository
+## Rules
 
-| Method | Path | Lambda | Agents use it |
-|---|---|---|---|
-| `POST` | `/chats` | chats | |
-| `GET` | `/users/{user_id}/chats` | chats | |
-| `GET` | `/chats/search?user_id=&keyword=` | chats | |
-| `GET` | `/chats/{chat_id}` | chats | yes |
-| `PATCH` | `/chats/{chat_id}` | chats | yes, `doc_progress` |
-| `PUT` | `/chats/{chat_id}/title` | chats | |
-| `PUT` | `/chats/{chat_id}/progress` | chats | |
-| `DELETE` | `/chats/{chat_id}` | chats | |
-| `POST` | `/chats/{chat_id}/messages` | chats | |
-| `GET` | `/chats/{chat_id}/messages?limit=` | chats | yes |
-| `POST` | `/chats/{chat_id}/docs` | documents | yes |
-| `GET` | `/chats/{chat_id}/docs` | documents | yes |
-| `PUT` | `/docs/{doc_id}` | documents | yes, `last_version` |
-| `GET` | `/docs/{doc_id}/questions` | documents | yes |
-| `GET` | `/docs/{doc_id}/blocks` | documents | yes |
-| `GET` | `/docs/{doc_id}/blocks/{block_id}` | documents | yes |
-| `PUT` | `/docs/{doc_id}/blocks/{block_id}` | documents | yes, `summary` |
-| `PUT` | `/docs/{doc_id}/blocks/{block_id}/content` | documents | yes |
-| `PUT` | `/docs/{doc_id}/blocks/{block_id}/empty` | documents | |
-
-`GET /users/{user_id}/chats` and `GET /chats/{chat_id}/docs` do not return deleted items. Add `?include_deleted=true` to get them. `GET /docs/{doc_id}/blocks` accepts `?status=`.
-
-Numbers that come from DynamoDB are strings in the responses, for example `"doc_progress": "50"`. Decimal fractions are always strings.
+- All paths start with `/v1`. Requests and responses are JSON objects, and all names use `snake_case`.
+- `POST` returns `201` with the new object. `GET`, `PATCH` and `PUT` return `200` with the current object. `DELETE` returns `204` without a body. The search for passages is also a `POST`, but it creates nothing and returns `200`.
+- A missing value is `null`. Numbers are numbers. Times are texts in ISO 8601 and UTC, for example `2027-03-01T09:00:00.000Z`.
+- A deleted conversation or plan stays in the table with `"deleted": true`. Lists do not contain it, unless the request has `include_deleted=true`.
+- Lists of conversations and messages have pages. `limit` is a number from 1 to 100, and the default is 50. `next_cursor` is `null` on the last page. If it is not `null`, send it as `cursor` to get the next page. Do not build a cursor yourself. The lists of plans and sections are short and always complete.
 
 ### Errors
 
-| Status | Body | Reason |
+Each error has the same form:
+
+```json
+{"error": {"code": "not_found", "message": "Plan p9 not found"}}
+```
+
+| Status | Code | Reason |
 |---|---|---|
-| `400` | `{"error": "Invalid request: ..."}` | The JSON is not valid, or a field is missing or wrong |
-| `404` | `{"error": "Chat ... not found"}` | The chat, document, block or question does not exist |
-| `500` | `{"error": "An unexpected server error occurred."}` | The details are only in the log |
+| `400` | `invalid_request` | The JSON is not valid, or a field is missing or wrong |
+| `404` | `not_found` | The route, conversation, plan, section or question does not exist |
+| `409` | `conflict` | The summary does not describe the current answers, or the section is open |
+| `500` | `internal_error` | The details are only in the log |
 
-## Retrieval Lambda
+## Routes
 
-The third Lambda (`knowledge/api.py`) finds parts of the company documents for clients without an agent. It is not a part of the API above, and the agents do not use it. It accepts an HTTP body or a direct invocation with `{"chat_id": "...", "query": "..."}`:
+| Method | Path | Lambda | Request | Response |
+|---|---|---|---|---|
+| `POST` | `/v1/conversations` | conversations | `user_id` | conversation |
+| `GET` | `/v1/conversations?user_id=` | conversations | optional: `search`, `include_deleted`, `limit`, `cursor` | `conversations`, `next_cursor` |
+| `GET` | `/v1/conversations/{conversation_id}` | conversations | | conversation |
+| `PATCH` | `/v1/conversations/{conversation_id}` | conversations | `title` | conversation |
+| `DELETE` | `/v1/conversations/{conversation_id}` | conversations | | |
+| `POST` | `/v1/conversations/{conversation_id}/messages` | conversations | `role`, `text`, optional: `metadata` | message |
+| `GET` | `/v1/conversations/{conversation_id}/messages` | conversations | optional: `limit`, `cursor` | `messages`, `next_cursor` |
+| `POST` | `/v1/conversations/{conversation_id}/plans` | plans | optional: `title`, `description` | plan |
+| `GET` | `/v1/conversations/{conversation_id}/plans` | plans | optional: `include_deleted` | `plans` |
+| `GET` | `/v1/plans/{plan_id}` | plans | | plan |
+| `PATCH` | `/v1/plans/{plan_id}` | plans | one or more of `title`, `description`, `latest_revision` | plan |
+| `DELETE` | `/v1/plans/{plan_id}` | plans | | |
+| `GET` | `/v1/plans/{plan_id}/sections` | plans | optional: `status` | `sections` |
+| `GET` | `/v1/plans/{plan_id}/sections/{section_id}` | plans | | section |
+| `PUT` | `/v1/plans/{plan_id}/sections/{section_id}/answers/{question_id}` | plans | `answer`: a text. An empty text removes the answer | section |
+| `DELETE` | `/v1/plans/{plan_id}/sections/{section_id}/answers` | plans | | |
+| `PUT` | `/v1/plans/{plan_id}/sections/{section_id}/summary` | plans | `summary`, `answers_version` | section |
+| `POST` | `/v1/passage-searches` | passages | `conversation_id`, `message` | `search_query`, `passages`, `documents`, `token_usage` |
+
+Conversations are sorted by `updated_at`, plans by `created_at` and messages by the time of creation, newest first. `updated_at` changes with the title or the deletion of a conversation, not with a new message. Sections are in the order of the plan. `search` finds a text in the titles and messages, without a difference between capital and small letters.
+
+The routes of plans do not check that the conversation exists, because they use different tables.
+
+**Agents** use these routes: `GET` of a conversation, its messages and its plans, `POST` of a plan, `PATCH` of `latest_revision`, `GET` of sections, and `PUT` of an answer and a summary. They do not save messages and titles. The client does that.
+
+### Next questions
+
+To get the next questions, call `GET /v1/plans/{plan_id}/sections?status=open`. The next questions are the questions of the first section where `answer` is `null`.
+
+### Summary and answers version
+
+The planner writes the summaries. It sends `answers_version` of the section that it read. If an answer changed after that, the API returns `409`, so an old summary is never saved. Each change of an answer increases `answers_version` and removes the summary.
+
+## Objects
+
+### Conversation
+
+| Field | Type | Content |
+|---|---|---|
+| `conversation_id` | string | |
+| `user_id` | string | The owner |
+| `title` | string or `null` | `null` until a client saves a title |
+| `deleted` | boolean | |
+| `created_at`, `updated_at` | string | |
+
+### Message
+
+| Field | Type | Content |
+|---|---|---|
+| `conversation_id`, `message_id` | string | A message ID starts with the time, so the IDs sort by time |
+| `role` | string | `user` or `assistant` |
+| `text` | string | |
+| `metadata` | object | Any data of the client, for example the channel. The default is `{}` |
+| `created_at` | string | |
+
+### Plan
+
+| Field | Type | Content |
+|---|---|---|
+| `plan_id`, `conversation_id` | string | |
+| `title`, `description` | string | The defaults are `Business plan` and an empty text |
+| `latest_revision` | integer or `null` | `null` until there is a revision |
+| `progress_percent` | integer | The API calculates it from the answers. It is not in the table |
+| `deleted` | boolean | |
+| `created_at`, `updated_at` | string | |
+
+### Section
 
 ```json
 {
-  "chunks": ["text of a passage"],
-  "source_documents": ["services.pdf"],
-  "chat_history": "the first 500 characters of the history",
-  "tokens": {"total": 5, "input": 3, "output": 2, "condense_query": {"input_tokens": 3, "output_tokens": 2, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}
+  "plan_id": "7d0f",
+  "section_id": "production_program",
+  "number": "5.1",
+  "title": "Production program",
+  "status": "open",
+  "questions": [
+    {"question_id": "products", "number": 1, "text": "What will you produce?", "answer": "Bread"},
+    {"question_id": "volumes", "number": 2, "text": "What are the units and the production volumes?", "answer": null}
+  ],
+  "summary": null,
+  "answers_version": 1,
+  "created_at": "2027-03-01T09:00:00.000Z",
+  "updated_at": "2027-03-01T09:05:00.000Z"
 }
 ```
 
-## Routes that are not in this repository
+`status` is `open`, `changed` or `summarized`. The API calculates it from the answers and the summary.
 
-The plan writer also calls these routes. You must provide them in the same API.
+### Search for passages
 
-| Method | Path | Expected result | If the route does not work |
-|---|---|---|---|
-| `GET` | `/messages/language?query=&chat_history=` | `{"language_code": "kk"}`, or `ru`, or `en` | The agent uses `DEFAULT_LANGUAGE` |
-| `POST` | `/docs/{doc_id}/blocks/{block_id}/summarize` | Writes `summary` and sets `status` to `COMPLETED` | The document contains the questions and answers. After all blocks are filled, each message creates a new version |
+This route is for clients without an agent, and the agents do not use it. It writes a search query from the message and the last 5 messages of the conversation.
+
+```json
+{
+  "search_query": "delivery conditions for bread",
+  "passages": [{"text": "text of a passage", "score": 0.82, "document": "services.pdf"}],
+  "documents": ["services.pdf"],
+  "token_usage": {"input_tokens": 3, "output_tokens": 2, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}
+}
+```
+
+`documents` contains each document that has a passage with a score of more than 0.5.
 
 ## Tables
 
-There is no infrastructure code in this repository. The keys below are inferred from the queries in the Lambdas. All tables except `BLOCKS_TABLE` also have a local index `last_modified_date-index` with the partition key of the table and the sort key `last_modified_date` (number).
+There is no infrastructure code in this repository. Create the tables with these keys. All keys are strings.
 
 | Environment variable | Partition key | Sort key | Global index |
 |---|---|---|---|
-| `CHATS_TABLE` | `owner_id` | `chat_id` | `chat_id-index` on `chat_id` |
-| `MESSAGES_TABLE` | `chat_id` | `message_id` | |
-| `DOCS_TABLE` | `chat_id` | `doc_id` | `doc_id-index` on `doc_id` |
-| `BLOCKS_TABLE` | `doc_id` | `block_id` | |
+| `CONVERSATIONS_TABLE` | `conversation_id` | | `by_user`: `user_id`, `updated_at` |
+| `MESSAGES_TABLE` | `conversation_id` | `message_id` | |
+| `PLANS_TABLE` | `plan_id` | | `by_conversation`: `conversation_id`, `created_at` |
+| `SECTIONS_TABLE` | `plan_id` | `section_id` | |
 
-The sort key of the messages table is the least certain: the code only writes items and queries the local index. All keys except `last_modified_date` are strings. All indexes must project all attributes.
+The indexes must project all attributes. The items have the fields of the objects above, with these differences:
 
-A document in S3 has the key `{doc_id}/{version}.md`, for example `{doc_id}/v2.md`. A version never changes.
+- A plan item does not have `progress_percent`, and a section item does not have `status`.
+- `questions` in a section item is a map, so that one request can change one answer: `{"products": {"number": 1, "text": "What will you produce?", "answer": "Bread"}}`.
 
-A block has the status `QUEUE`, `IN_PROCESS` or `COMPLETED`. `QUEUE` means that its summary is missing or out of date. Its `content` has this form:
+## S3 objects
 
-```json
-{
-  "question_1": {"question": "What is the name of your project?", "answer": "Aral Bakery"},
-  "question_2": {"question": "Who is the owner of the project?", "answer": ""}
-}
-```
+| Environment variable | Key | Content |
+|---|---|---|
+| `PLANS_BUCKET` | `plans/{plan_id}/revisions/{revision}.md` | A revision of a plan, for example `plans/7d0f/revisions/2.md`. It never changes |
+| `TEMPLATE_BUCKET` | `TEMPLATE_KEY` | The plan template. Its form is the form of [`plan_template.json`](../templates/plan_template.json) |
+| `DOCUMENTS_BUCKET` | | The documents of the company, which the knowledge base reads |

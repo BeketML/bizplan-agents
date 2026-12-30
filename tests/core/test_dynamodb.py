@@ -1,7 +1,9 @@
+import re
+
 import pytest
 from botocore.exceptions import ClientError
 
-from bizplan.core.dynamodb import query_items, update_existing
+from bizplan.core.dynamodb import query_items, take_page, timestamp, update_item
 
 
 class PagedTable:
@@ -20,21 +22,10 @@ class PagedTable:
         return page
 
 
-def ids(items) -> list[int]:
-    return [item["id"] for item in items]
-
-
 def test_query_reads_all_pages():
     table = PagedTable(5)
-    assert ids(query_items(table, IndexName="by-date")) == [0, 1, 2, 3, 4]
-    assert [query["IndexName"] for query in table.queries] == ["by-date"] * 3
-
-
-def test_query_stops_at_the_limit():
-    table = PagedTable(5)
-    assert ids(query_items(table, 2)) == [0, 1]
-    assert [query["Limit"] for query in table.queries] == [2]
-    assert ids(query_items(table, 3)) == [0, 1, 2]
+    assert [item["id"] for item in query_items(table, IndexName="by_user")] == [0, 1, 2, 3, 4]
+    assert [query["IndexName"] for query in table.queries] == ["by_user"] * 3
 
 
 def test_query_reads_only_the_necessary_pages():
@@ -43,11 +34,21 @@ def test_query_reads_only_the_necessary_pages():
     assert len(table.queries) == 1
 
 
+def test_page_has_a_cursor_only_if_there_are_more_items():
+    assert take_page(iter("abc"), 2, str.upper) == (["a", "b"], "B")
+    assert take_page(iter("ab"), 2, str.upper) == (["a", "b"], None)
+    assert take_page(iter(""), 2, str.upper) == ([], None)
+
+
+def test_timestamps_have_a_fixed_length():
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", timestamp())
+
+
 def test_only_a_failed_condition_means_that_the_item_does_not_exist():
     class FailingTable:
-        def update_item(self, Code):
+        def update_item(self, Code, ReturnValues):
             raise ClientError({"Error": {"Code": Code}}, "UpdateItem")
 
-    assert update_existing(FailingTable(), Code="ConditionalCheckFailedException") is False
+    assert update_item(FailingTable(), Code="ConditionalCheckFailedException") is None
     with pytest.raises(ClientError):
-        update_existing(FailingTable(), Code="ThrottlingException")
+        update_item(FailingTable(), Code="ThrottlingException")

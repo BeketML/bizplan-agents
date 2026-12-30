@@ -22,6 +22,6 @@ AgentCore creates the log group of an agent. To send logs to another place, open
 
 ## Private data
 
-The code does not log questions and answers. The traces of Strands Agents can contain them. Set the access to the traces and their retention for this.
+The code does not log messages and answers. The traces of Strands Agents can contain them. Set the access to the traces and their retention for this.
 
 More information: [AgentCore Observability](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-get-started.html).

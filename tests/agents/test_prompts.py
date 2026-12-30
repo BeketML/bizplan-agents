@@ -1,4 +1,7 @@
+from pathlib import Path
 from unittest.mock import MagicMock
+
+import pytest
 
 from bizplan.agents.runtime.prompts import Prompt, PromptStore, render
 
@@ -12,5 +15,18 @@ def test_prompt_comes_from_the_first_variant():
 
 
 def test_render_fills_both_forms_one_time():
-    text = render('{{query}} {language} {"json": 1} {other}', query="{language}", language="en")
+    text = render('{{message}} {language} {"json": 1} {other}', message="{language}", language="en")
     assert text == '{language} en {"json": 1} {other}'
+
+
+@pytest.mark.parametrize(
+    ("name", "variables"),
+    [
+        ("advisor", {"message": "", "history": ""}),
+        ("researcher", {"message": ""}),
+        ("planner", {"message": "", "history": "", "language": ""}),
+    ],
+)
+def test_prompt_files_use_only_known_variables(name, variables):
+    path = Path(__file__).parents[2] / "prompts" / f"{name}.md"
+    assert "{{" not in render(path.read_text(encoding="utf-8"), **variables)

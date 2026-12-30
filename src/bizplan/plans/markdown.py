@@ -1,9 +1,8 @@
-"""The text of the finished business plan."""
+"""The Markdown text of a revision."""
 
 from collections.abc import Iterable
 
-from bizplan.plans.models import Block
-from bizplan.plans.rules import in_plan_order
+from bizplan.plans.models import Section
 
 DISCLAIMERS = {
     "en": "This business plan was created by an AI assistant from the data of the user. The information is for "
@@ -18,13 +17,14 @@ DISCLAIMERS = {
 }
 
 
-def render_plan(blocks: Iterable[Block], language: str) -> str:
-    sections = [f"# {block.title}\n{_block_text(block)}".rstrip() for block in in_plan_order(blocks)]
-    sections.append(f"# Disclaimer\n\n<small>*{DISCLAIMERS[language]}*</small>")
-    return "\n\n---\n\n".join(sections)
+def write_markdown(sections: Iterable[Section], language: str) -> str:
+    """The sections must be in the order of the plan."""
+    parts = [f"# {section.number}. {section.title}\n\n{_section_text(section)}".rstrip() for section in sections]
+    parts.append(f"# Disclaimer\n\n<small>*{DISCLAIMERS[language]}*</small>")
+    return "\n\n---\n\n".join(parts)
 
 
-def _block_text(block: Block) -> str:
-    """Return the summary. Without a summary, return the answers of the user and not an empty section."""
-    answered = [question for question in block.questions if question.is_answered]
-    return block.summary or "\n\n".join(f"**{question.text}**\n\n{question.answer}" for question in answered)
+def _section_text(section: Section) -> str:
+    """Return the summary. Without a summary, return the answers of the user and not an empty text."""
+    answered = [question for question in section.questions if question.answer]
+    return section.summary or "\n\n".join(f"**{question.text}**\n\n{question.answer}" for question in answered)

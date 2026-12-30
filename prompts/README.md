@@ -6,10 +6,12 @@ For each file, create a prompt with a **chat** template. Copy the first block to
 
 | File | Environment variable | Variables |
 |---|---|---|
-| [`orchestrator.md`](orchestrator.md) | `ORCHESTRATOR_PROMPT_ID` | `query`, `chat_history` |
-| [`consultant.md`](consultant.md) | `CONSULTANT_PROMPT_ID` | `query`, `chat_history` (always empty) |
-| [`business_plan.md`](business_plan.md) | `BUSINESS_PLAN_PROMPT_ID` | `query`, `chat_history`, `language` (also in the system prompt) |
+| [`advisor.md`](advisor.md) | `ADVISOR_PROMPT_ID` | `message`, `history` |
+| [`researcher.md`](researcher.md) | `RESEARCHER_PROMPT_ID` | `message` |
+| [`planner.md`](planner.md) | `PLANNER_PROMPT_ID` | `message`, `history`, `language` (also in the system prompt) |
 
-The names of the tools in the prompts must not change, because the code uses the same names. The code reads the draft of a prompt, so a change is active immediately.
+The code fills the variables in the user message. In the system prompt, it fills only `language` of the planner.
 
-Two short prompts are in the code: the title of a chat (`chats/titles.py`) and the search query (`knowledge/condense.py`).
+The names of the tools in the prompts must not change, because the code uses the same names. If you change the sections in [`plan_template.json`](../templates/plan_template.json), also change `<plan>` in `planner.md`. The code reads the draft of a prompt, so a change is active immediately.
+
+Four short prompts are in the code: the title of a conversation (`agents/runtime/titles.py`), the language of a message (`agents/planner/language.py`), the summary of a section (`agents/planner/summaries.py`) and the search query (`passages/search_query.py`).
