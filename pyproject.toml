@@ -1,0 +1,15 @@
+# Settings of the development tools. The code is not a package for PyPI, see "Deployment" in the README.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# The long lines are prompts.
+ignore = ["E501"]

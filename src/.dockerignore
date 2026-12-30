@@ -1,0 +1,5 @@
+# Files that must not go into the image of an agent.
+.env*
+.bedrock_agentcore/
+.bedrock_agentcore.yaml
+**/__pycache__/
